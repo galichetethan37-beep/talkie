@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>WalkieTalk</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+
+  :root {
+    --bg: #0d0f0e;
+    --panel: #161a18;
+    --border: #2a3028;
+    --amber: #f5a623;
+    --amber-dim: #7a5211;
+    --green: #39ff14;
+    --green-dim: #1a4a09;
+    --red: #ff3b3b;
+    --red-dim: #4a0909;
+    --text: #c8d4c0;
+    --muted: #4a5a48;
+    --ptt-idle: #1e2820;
+    --ptt-active: #ff3b3b;
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .device {
+    width: 100%;
+    max-width: 360px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 28px 24px 32px;
+    box-shadow: 0 0 60px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.03) inset;
+    position: relative;
+  }
+
+  /* Screw corners */
+  .device::before, .device::after {
+    content: '✦';
+    position: absolute;
+    color: var(--muted);
+    font-size: 10px;
+    opacity: 0.5;
+  }
+  .device::before { top: 12px; left: 14px; }
+  .device::after { bottom: 12px; right: 14px; }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .brand {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  .signal-bars {
+    display: flex;
+    gap: 3px;
+    align-items: flex-end;
+    height: 18px;
+  }
+  .bar {
+    width: 4px;
+    background: var(--muted);
+    border-radius: 1px;
+    transition: background 0.3s;
+  }
+  .bar:nth-child(1) { height: 5px; }
+  .bar:nth-child(2) { height: 9px; }
+  .bar:nth-child(3) { height: 13px; }
+  .bar:nth-child(4) { height: 18px; }
+  .signal-bars.active .bar { background: var(--green); }
+  .signal-bars.active .bar { box-shadow: 0 0 6px var(--green); }
+
+  /* Display screen */
+  .screen {
+    background: #0a120a;
+    border: 1px solid #1a2a1a;
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+    min-height: 100px;
+    position: relative;
+    overflow: hidden;
+  }
+  .screen::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(57,255,20,0.03) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .screen-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--green-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .screen-status {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--green);
+    text-shadow: 0 0 10px var(--green);
+    line-height: 1.6;
+  }
+  .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 14px;
+    background: var(--green);
+    margin-left: 3px;
+    vertical-align: middle;
+    animation: blink 1s step-end infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* Your code section */
+  .code-section {
+    background: rgba(245,166,35,0.05);
+    border: 1px solid rgba(245,166,35,0.2);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .code-label {
+    font-size: 10px;
+    color: var(--amber-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-family: 'Share Tech Mono', monospace;
+    margin-bottom: 4px;
+  }
+  .my-code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 28px;
+    color: var(--amber);
+    text-shadow: 0 0 16px rgba(245,166,35,0.6);
+    letter-spacing: 8px;
+  }
+  .copy-btn {
+    background: rgba(245,166,35,0.1);
+    border: 1px solid rgba(245,166,35,0.3);
+    color: var(--amber);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .copy-btn:hover { background: rgba(245,166,35,0.2); }
+  .copy-btn:active { transform: scale(0.95); }
+
+  /* Divider */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .divider-line { flex: 1; height: 1px; background: var(--border); }
+  .divider-text {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  /* Connect form */
+  .connect-form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .code-input {
+    flex: 1;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 20px;
+    padding: 10px 14px;
+    letter-spacing: 6px;
+    text-align: center;
+    text-transform: uppercase;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 0;
+  }
+  .code-input::placeholder { color: var(--muted); letter-spacing: 3px; font-size: 13px; }
+  .code-input:focus { border-color: var(--amber); }
+  .connect-btn {
+    background: linear-gradient(135deg, #2a3828, #1e2820);
+    border: 1px solid #3a5038;
+    color: var(--green);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .connect-btn:hover:not(:disabled) { background: linear-gradient(135deg, #3a4838, #2e3830); border-color: var(--green); }
+  .connect-btn:active:not(:disabled) { transform: scale(0.97); }
+  .connect-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* PTT Section */
+  .ptt-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .ptt-ring {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, var(--border), #2a3028, var(--border));
+    padding: 8px;
+    position: relative;
+  }
+  .ptt-ring::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    background: transparent;
+    border: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .ptt-ring.talking::before {
+    border-color: var(--red);
+    box-shadow: 0 0 20px var(--red), 0 0 40px rgba(255,59,59,0.3);
+    animation: pulse-ring 0.8s ease-in-out infinite;
+  }
+  @keyframes pulse-ring {
+    0%,100%{ box-shadow: 0 0 20px var(--red), 0 0 40px rgba(255,59,59,0.3); }
+    50%{ box-shadow: 0 0 30px var(--red), 0 0 60px rgba(255,59,59,0.5); }
+  }
+
+  .ptt-btn {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #2e3830, #1a2018);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.1s;
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .ptt-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 30%, rgba(255,255,255,0.06), transparent 70%);
+    pointer-events: none;
+  }
+  .ptt-btn:active, .ptt-btn.active {
+    background: radial-gradient(circle at 35% 35%, #4a1010, #2e0808);
+    transform: scale(0.95);
+    box-shadow: 0 0 24px rgba(255,59,59,0.4) inset;
+  }
+  .ptt-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .ptt-icon {
+    font-size: 36px;
+    transition: all 0.1s;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+  }
+  .ptt-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  .ptt-btn.active .ptt-icon { filter: drop-shadow(0 0 8px red); }
+  .ptt-btn.active .ptt-label { color: var(--red); text-shadow: 0 0 8px var(--red); }
+
+  /* LED indicators */
+  .leds {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+  .led-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .led {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: all 0.3s;
+  }
+  .led.green { background: var(--green); box-shadow: 0 0 8px var(--green), 0 0 16px rgba(57,255,20,0.4); }
+  .led.red { background: var(--red); box-shadow: 0 0 8px var(--red); animation: led-blink 0.6s step-end infinite; }
+  .led.amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  @keyframes led-blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+  .led-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Volume display */
+  .volume-bar {
+    width: 100%;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .volume-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--green), var(--amber));
+    border-radius: 3px;
+    transition: width 0.05s;
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  /* Disconnect button */
+  .disconnect-btn {
+    background: rgba(255,59,59,0.08);
+    border: 1px solid rgba(255,59,59,0.25);
+    color: var(--red);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    padding: 7px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    display: none;
+  }
+  .disconnect-btn:hover { background: rgba(255,59,59,0.15); }
+  .disconnect-btn.visible { display: block; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: rgba(20,28,20,0.95);
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    white-space: nowrap;
+    z-index: 9999;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="header">
+    <span class="brand">WalkieTalk v1</span>
+    <div class="signal-bars" id="signalBars">
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+    </div>
+  </div>
+
+  <!-- Screen -->
+  <div class="screen">
+    <div class="screen-label">// STATUS</div>
+    <div class="screen-status" id="screenStatus">
+      INIT...<span class="cursor"></span>
+    </div>
+  </div>
+
+  <!-- My Code -->
+  <div class="code-section">
+    <div>
+      <div class="code-label">Votre code</div>
+      <div class="my-code" id="myCode">----</div>
+    </div>
+    <button class="copy-btn" id="copyBtn" onclick="copyCode()">📋 COPIER</button>
+  </div>
+
+  <div class="divider">
+    <div class="divider-line"></div>
+    <div class="divider-text">SE CONNECTER</div>
+    <div class="divider-line"></div>
+  </div>
+
+  <!-- Connect form -->
+  <div class="connect-form">
+    <input
+      class="code-input"
+      id="codeInput"
+      type="text"
+      maxlength="4"
+      placeholder="CODE"
+      autocomplete="off"
+      autocorrect="off"
+      spellcheck="false"
+    />
+    <button class="connect-btn" id="connectBtn" onclick="connectToPeer()" disabled>CALL</button>
+  </div>
+
+  <!-- PTT + LEDs -->
+  <div class="ptt-section">
+    <div class="leds">
+      <div class="led-item">
+        <div class="led" id="ledConnect"></div>
+        <span class="led-label" id="ledConnectLabel">OFFLINE</span>
+      </div>
+      <div class="led-item">
+        <div class="led" id="ledTx"></div>
+        <span class="led-label">TX</span>
+      </div>
+      <div class="led-item">
+        <div class="led" id="ledRx"></div>
+        <span class="led-label">RX</span>
+      </div>
+    </div>
+
+    <div class="ptt-ring" id="pttRing">
+      <button
+        class="ptt-btn"
+        id="pttBtn"
+        disabled
+        onmousedown="startTalking()"
+        onmouseup="stopTalking()"
+        onmouseleave="stopTalking()"
+        ontouchstart="startTalking(event)"
+        ontouchend="stopTalking(event)"
+        ontouchcancel="stopTalking(event)"
+      >
+        <span class="ptt-icon">🎙️</span>
+        <span class="ptt-label" id="pttLabel">APPUYER</span>
+      </button>
+    </div>
+
+    <div style="width:100%">
+      <div class="volume-bar">
+        <div class="volume-fill" id="volumeFill"></div>
+      </div>
+    </div>
+
+    <button class="disconnect-btn" id="disconnectBtn" onclick="disconnect()">⏹ DÉCONNECTER</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+let peer = null;
+let conn = null;  // DataConnection (unused but keepalive)
+let activeCall = null;
+let localStream = null;
+let remoteAudio = null;
+let isTalking = false;
+let analyser = null;
+let animFrame = null;
+
+// ── Generate 4-char code ───────────────────────────────
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({length: 4}, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
+// ── Init PeerJS ────────────────────────────────────────
+function initPeer() {
+  setStatus('CONNEXION RESEAU...');
+  const myCode = genCode();
+  document.getElementById('myCode').textContent = myCode;
+
+  peer = new Peer(myCode, {
+    host: '0.peerjs.com',
+    port: 443,
+    secure: true,
+    debug: 0
+  });
+
+  peer.on('open', (id) => {
+    setStatus('EN ATTENTE...\nCODE: ' + id);
+    document.getElementById('connectBtn').disabled = false;
+  });
+
+  peer.on('call', async (call) => {
+    showToast('📞 APPEL ENTRANT...');
+    setStatus('CONNEXION...');
+    try {
+      localStream = await getMic();
+      call.answer(localStream);
+      setupCall(call);
+    } catch(e) {
+      setStatus('ERREUR MIC: ' + e.message);
+    }
+  });
+
+  peer.on('error', (err) => {
+    setStatus('ERREUR: ' + err.type.toUpperCase());
+    showToast('⚠️ ' + err.message.slice(0, 40));
+    if (err.type === 'peer-unavailable') {
+      setStatus('CODE INTROUVABLE\nVERIFIER ET REESSAYER');
+      document.getElementById('connectBtn').disabled = false;
+    }
+  });
+
+  peer.on('disconnected', () => {
+    setStatus('DECONNECTE\nRECONNEXION...');
+    peer.reconnect();
+  });
+}
+
+// ── Get microphone ─────────────────────────────────────
+async function getMic() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  // Start muted (PTT style)
+  stream.getAudioTracks().forEach(t => t.enabled = false);
+  return stream;
+}
+
+// ── Setup a call ───────────────────────────────────────
+function setupCall(call) {
+  activeCall = call;
+
+  call.on('stream', (remoteStream) => {
+    setStatus('CONNECTE !\nAPPUYEZ POUR PARLER');
+    setConnected(true);
+
+    remoteAudio = new Audio();
+    remoteAudio.srcObject = remoteStream;
+    remoteAudio.autoplay = true;
+
+    // RX level meter
+    const ctx = new AudioContext();
+    const src = ctx.createMediaStreamSource(remoteStream);
+    const rxAnalyser = ctx.createAnalyser();
+    rxAnalyser.fftSize = 256;
+    src.connect(rxAnalyser);
+
+    const rxData = new Uint8Array(rxAnalyser.frequencyBinCount);
+    function drawRx() {
+      rxAnalyser.getByteFrequencyData(rxData);
+      const avg = rxData.reduce((a,b) => a+b, 0) / rxData.length;
+      const pct = Math.min(avg / 80 * 100, 100);
+      if (!isTalking) {
+        document.getElementById('volumeFill').style.width = pct + '%';
+        document.getElementById('ledRx').className = pct > 5 ? 'led amber' : 'led';
+      }
+      requestAnimationFrame(drawRx);
+    }
+    drawRx();
+  });
+
+  call.on('close', () => {
+    handleDisconnect('APPEL TERMINE');
+  });
+
+  call.on('error', (e) => {
+    handleDisconnect('ERREUR: ' + e.message.slice(0, 30));
+  });
+}
+
+// ── Connect to peer ────────────────────────────────────
+async function connectToPeer() {
+  const code = document.getElementById('codeInput').value.trim().toUpperCase();
+  if (code.length !== 4) { showToast('⚠️ Code à 4 caractères'); return; }
+  if (code === document.getElementById('myCode').textContent) {
+    showToast('⚠️ Impossible de s\'appeler soi-même'); return;
+  }
+
+  document.getElementById('connectBtn').disabled = true;
+  setStatus('APPEL EN COURS...\n' + code);
+
+  try {
+    localStream = await getMic();
+    const call = peer.call(code, localStream);
+    setupCall(call);
+
+    // Timeout if no answer
+    setTimeout(() => {
+      if (!activeCall || activeCall.peerConnection?.iceConnectionState === 'new') {
+        showToast('⏱ Pas de réponse');
+        setStatus('PAS DE REPONSE\nREESSAYER');
+        document.getElementById('connectBtn').disabled = false;
+      }
+    }, 15000);
+  } catch(e) {
+    setStatus('ERREUR MIC:\n' + e.message.slice(0, 25));
+    document.getElementById('connectBtn').disabled = false;
+  }
+}
+
+// ── PTT ────────────────────────────────────────────────
+function startTalking(e) {
+  if (e) e.preventDefault();
+  if (!localStream || !activeCall) return;
+  isTalking = true;
+  localStream.getAudioTracks().forEach(t => t.enabled = true);
+  document.getElementById('pttBtn').classList.add('active');
+  document.getElementById('pttRing').classList.add('talking');
+  document.getElementById('pttLabel').textContent = 'EN COURS...';
+  document.getElementById('ledTx').className = 'led red';
+  startVuMeter();
+}
+
+function stopTalking(e) {
+  if (e) e.preventDefault();
+  if (!localStream) return;
+  isTalking = false;
+  localStream.getAudioTracks().forEach(t => t.enabled = false);
+  document.getElementById('pttBtn').classList.remove('active');
+  document.getElementById('pttRing').classList.remove('talking');
+  document.getElementById('pttLabel').textContent = 'APPUYER';
+  document.getElementById('ledTx').className = 'led';
+  document.getElementById('volumeFill').style.width = '0%';
+  if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+}
+
+function startVuMeter() {
+  if (!localStream) return;
+  try {
+    if (!analyser) {
+      const ctx = new AudioContext();
+      const src = ctx.createMediaStreamSource(localStream);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+    }
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    function draw() {
+      if (!isTalking) return;
+      analyser.getByteFrequencyData(data);
+      const avg = data.reduce((a,b) => a+b, 0) / data.length;
+      document.getElementById('volumeFill').style.width = Math.min(avg / 80 * 100, 100) + '%';
+      animFrame = requestAnimationFrame(draw);
+    }
+    draw();
+  } catch(e) {}
+}
+
+// ── UI helpers ─────────────────────────────────────────
+function setConnected(on) {
+  document.getElementById('ledConnect').className = on ? 'led green' : 'led';
+  document.getElementById('ledConnectLabel').textContent = on ? 'ONLINE' : 'OFFLINE';
+  document.getElementById('signalBars').className = on ? 'signal-bars active' : 'signal-bars';
+  document.getElementById('pttBtn').disabled = !on;
+  document.getElementById('disconnectBtn').className = on ? 'disconnect-btn visible' : 'disconnect-btn';
+  document.getElementById('connectBtn').disabled = on;
+  document.getElementById('codeInput').disabled = on;
+}
+
+function setStatus(msg) {
+  document.getElementById('screenStatus').innerHTML =
+    msg.replace(/\n/g, '<br>') + '<span class="cursor"></span>';
+}
+
+function handleDisconnect(msg) {
+  setConnected(false);
+  stopTalking();
+  activeCall = null;
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  analyser = null;
+  document.getElementById('ledRx').className = 'led';
+  setStatus(msg + '\nEN ATTENTE...');
+  showToast('📴 Déconnecté');
+}
+
+function disconnect() {
+  if (activeCall) activeCall.close();
+  handleDisconnect('DECONNECTE');
+}
+
+function copyCode() {
+  const code = document.getElementById('myCode').textContent;
+  navigator.clipboard.writeText(code).then(() => showToast('✅ Code copié: ' + code));
+}
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── Input auto-uppercase ───────────────────────────────
+document.getElementById('codeInput').addEventListener('input', (e) => {
+  e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+});
+
+// ── Start ──────────────────────────────────────────────
+initPeer();
+</script>
+</body>
+</html>
